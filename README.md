@@ -84,7 +84,7 @@ The fonts come with the page, so it works the same on a server with no internet 
    - **Font**: Bodoni Moda, Playfair Display, Cinzel, Cormorant Garamond, Abril Fatface, Bebas Neue, Anton, Oswald, Montserrat or Lobster.
    - **Text size**, from 50% to 200% of the size that fits the name, and **Text position** at the top, middle or bottom.
    - **A shadow under the text** and **Darken the picture behind the text**, each on or off, and the rounded white frame.
-4. Set **How long each moment plays** (0.5 to 3 seconds), and choose WebP, GIF or still PNG. **Fade between moments** fades through black from one to the next, and **Fade out at the end, and in at the start** makes the loop start again from black; **How long each fade takes** is 0.2 to 1 second.
+4. Set **How long each moment plays** (0.5 to 3 seconds), and tick **Prefer action and fight scenes** if you like: it tries a few spots for each random moment and keeps the ones where the picture moves most, which are mostly action and fights. Moments you set yourself are kept. Choose WebP, GIF or still PNG. **Fade between moments** fades through black from one to the next, and **Fade out at the end, and in at the start** makes the loop start again from black; **How long each fade takes** is 0.2 to 1 second.
 5. Click **Make animated cover**, then **Download animated cover**.
 
 Keep the file under about 5 MB so your home screen loads quickly. Shorter moments make smaller files. The page shows the size of each file it makes.
@@ -93,7 +93,7 @@ Click **Play preview** under the preview to watch the animation play, with its f
 
 **File size settings** has more ways to make files smaller: the picture size, frames a second, the quality for WebP, and the number of colours for GIFs. It also sets how many moments are cut when the pictures come from your server (1 to 6).
 
-The page remembers the look and file settings in your browser, so they're the same the next time you open it.
+The page remembers the look and file settings in your browser, so they're the same the next time you open it. Library covers and posters each keep their own, as in the Animated Film Posters plugin, so changing the font for posters leaves your covers' font alone. The first time you switch to **Poster** it starts from your cover settings.
 
 ## Make a poster
 
