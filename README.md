@@ -53,6 +53,10 @@ Jellyfin uses port 8096, so the default here is 8097. To use another port, chang
 
 `JELLYFIN_URL`, `EMBY_URL` and `PLEX_URL` are all optional. Set any of them to the address you use to open that server, and the page can send covers and posters straight to it (see [Send to your server](#send-to-your-server)). If the server runs in Docker on the same network as this container, its container name works too, such as `http://jellyfin:8096`. Leave them out and everything else works the same.
 
+### IPv6
+
+The container listens on IPv6 as well as IPv4 when the host has IPv6, and on IPv4 only when it doesn't. To choose yourself, set `LISTEN_IPV6` to `yes` or `no`.
+
 ### Sign-in
 
 Anyone who can reach the page can use it, browse `/media` and change what's in `/data`. That's fine on a home network, but if you open it up beyond that (through a reverse proxy, for example), set `AUTH_USER` and `AUTH_PASSWORD` and the page asks for that username and password first:
@@ -76,7 +80,7 @@ The fonts come with the page, so it works the same on a server with no internet 
 1. Drop in up to 6 videos (MP4 works best) or pictures, or click **Pick a folder** to have 6 chosen at random from a folder on your computer. **Server media** browses the folders mapped to `/media`: click a file to add it, or **Use this folder** for 6 random files from that folder and its subfolders. **New random files** picks a different 6, and with **New random files each time I click Make** ticked, every cover uses a fresh set.
    **Videos only when picking from a folder** is ticked by default, so posters and other pictures in your media folders are skipped.
 2. Each video in the list has its own slider and a small preview of the frame. Drag the slider to choose the moment that video's clip starts at. Click **Random** to go back to a random moment.
-3. Pick or type the library name and drag the preview to position the picture. Then set the look:
+3. Pick or type the library name. Click a file in the list, then drag the preview to position it and scroll or use **Zoom** to size it. Each file keeps its own position and zoom. Then set the look:
    - **Font**: Bodoni Moda, Playfair Display, Cinzel, Cormorant Garamond, Abril Fatface, Bebas Neue, Anton, Oswald, Montserrat or Lobster.
    - **Text size**, from 50% to 200% of the size that fits the name, and **Text position** at the top, middle or bottom.
    - **A shadow under the text** and **Darken the picture behind the text**, each on or off, and the rounded white frame.
@@ -85,7 +89,9 @@ The fonts come with the page, so it works the same on a server with no internet 
 
 Keep the file under about 5 MB so your home screen loads quickly. Shorter moments make smaller files. The page shows the size of each file it makes.
 
-**File size settings** has more ways to make files smaller: the picture size, frames a second, and for GIFs the number of colours. It also sets how many moments are cut when the pictures come from your server (1 to 6).
+Click **Play preview** under the preview to watch the animation play, with its fades and moment lengths, before you make it. Click **Stop preview** to stop.
+
+**File size settings** has more ways to make files smaller: the picture size, frames a second, the quality for WebP, and the number of colours for GIFs. It also sets how many moments are cut when the pictures come from your server (1 to 6).
 
 The page remembers the look and file settings in your browser, so they're the same the next time you open it.
 
@@ -179,3 +185,5 @@ docker run -d -p 8097:8097 -v /path/to/media:/media:ro -v /path/to/data:/data li
 ```
 
 Or open `web/index.html` straight in your browser. It works without a server, but Send to your server needs the container.
+
+To check a build, `tests/container.sh` starts the image with and without IPv6, with sign-in, with `/data` and with a server address, and checks each one. It runs on every pull request too, with `node tests/syntax.js`.

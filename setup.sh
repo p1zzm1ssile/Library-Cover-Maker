@@ -3,11 +3,21 @@
 CONF=/etc/nginx/conf.d/default.conf
 
 # Also listen on IPv6, but only when this host has it: nginx won't start at all if asked to
-# listen on an IPv6 address the host doesn't have.
-if [ -f /proc/net/if_inet6 ]; then
+# listen on an IPv6 address the host doesn't have. LISTEN_IPV6=yes or no overrides the check.
+ipv6_ok() {
+    [ -f /proc/net/if_inet6 ] || return 1
+    # Some hosts list IPv6 but still refuse IPv6 sockets, so try opening one for a moment.
+    ! timeout 1 nc -l -s :: -p 0 2>&1 | grep -qi "not supported"
+}
+case "$(echo "${LISTEN_IPV6:-auto}" | tr A-Z a-z)" in
+    yes|true|on|1) want=yes ;;
+    no|false|off|0) want=no ;;
+    *) if ipv6_ok; then want=yes; else want=no; fi ;;
+esac
+if [ "$want" = yes ]; then
     sed -i 's/^\(\s*\)listen 8097;$/\1listen 8097;\n\1listen [::]:8097;/' "$CONF"
 else
-    echo "Library Cover Maker: no IPv6 on this host, so listening on IPv4 only"
+    echo "Library Cover Maker: listening on IPv4 only"
 fi
 
 # Optional sign-in: with AUTH_USER and AUTH_PASSWORD set, the page and everything it uses ask

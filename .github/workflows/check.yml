@@ -1,0 +1,23 @@
+name: Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scripts parse and every element they use exists
+        run: node tests/syntax.js
+
+      - name: Start-up scripts parse
+        run: sh -n setup.sh && sh -n data-folder.sh && sh -n tests/container.sh
+
+      - name: Container starts and works with and without IPv6, sign-in, /data and a server
+        run: sh tests/container.sh

@@ -13,6 +13,7 @@ ENV JELLYFIN_URL="" \
     PLEX_URL="" \
     AUTH_USER="" \
     AUTH_PASSWORD="" \
+    LISTEN_IPV6="auto" \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
