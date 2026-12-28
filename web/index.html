@@ -145,6 +145,8 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
             <option value="0.5">0.5 seconds</option><option value="0.8">0.8 seconds</option><option value="1">1 second</option>
             <option value="1.5">1.5 seconds</option><option value="2" selected>2 seconds</option><option value="3">3 seconds</option>
           </select>
+          <label class="check"><input id="action" type="checkbox"> Prefer action and fight scenes</label>
+          <p class="hint">Tries a few spots for each random moment and keeps the ones where the picture moves most, which are mostly action and fights. Making it takes a little longer. Moments you set yourself are kept.</p>
         </div>
         <div class="group">
           <label for="format">File type</label>
@@ -497,6 +499,7 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
   function setMode(m) {
     if (m === mode) return;
     stopPreview();
+    keepLook();
     titles[mode] = $('title').value;
     positions[mode] = $('position').value;
     mode = m;
@@ -514,6 +517,9 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
     $('titleLbl').textContent = poster ? 'Film or series title' : 'Library name';
     $('presets').hidden = poster;
     fillSizes();
+    // Posters and covers each have their own look and file settings, as in the plugin. The first
+    // time round, posters start from the cover's settings.
+    loadLook(m);
     $('howtoCover').hidden = poster; $('howtoPoster').hidden = !poster;
     $('out').hidden = true;
     $('jfImg').hidden = true; jfMsg('');
@@ -561,6 +567,39 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
       v.addEventListener('seeked', done, { once: true });
       v.currentTime = t;
     });
+  }
+
+  // ---- Prefer action and fight scenes ----
+  // How much the picture changes over len seconds from t: the average change between a few small frames.
+  // Fast movement and quick cuts change it most, so the busiest spots are mostly action and fights.
+  const probe = document.createElement('canvas'); probe.width = 64; probe.height = 36;
+  const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+  async function motionAt(v, t, len) {
+    let prev = null, sum = 0, count = 0;
+    for (let i = 0; i < 4; i++) {
+      await seekTo(v, t + len * i / 3);
+      try { probeCtx.drawImage(v, 0, 0, probe.width, probe.height); } catch { return 0; }
+      const d = probeCtx.getImageData(0, 0, probe.width, probe.height).data;
+      if (prev) {
+        let diff = 0;
+        for (let p = 0; p < d.length; p += 4) diff += Math.abs(d[p] - prev[p]) + Math.abs(d[p + 1] - prev[p + 1]) + Math.abs(d[p + 2] - prev[p + 2]);
+        sum += diff; count++;
+      }
+      prev = d;
+    }
+    return count ? sum / count : 0;
+  }
+  // The n busiest of the given spots, in the order they come in the video.
+  async function busiest(v, spots, n, len) {
+    const scored = [];
+    for (const t of spots) scored.push({ t, m: await motionAt(v, t, len) });
+    return scored.sort((a, b) => b.m - a.m).slice(0, n).map(s => s.t).sort((a, b) => a - b);
+  }
+  const preferAction = () => $('action').checked;
+  // A random moment of len seconds, or with action preferred the busiest of three random ones.
+  async function randomStart(v, len) {
+    if (!preferAction()) return randomTime(v, len);
+    return (await busiest(v, [0, 1, 2].map(() => randomTime(v, len)), 1, Math.max(len, 1.5)))[0];
   }
 
   // f is a File from this computer, or { name, url, remote: true } for a file served from the server's media folders.
@@ -1076,7 +1115,7 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
         const src = list[s];
         const fadeIn = (between && s > 0) || (atEnd && s === 0), fadeOut = (between && s < k - 1) || (atEnd && s === k - 1);
         const dur = src.isVideo && Number.isFinite(src.el.duration) ? src.el.duration : Infinity;
-        const start = !src.isVideo ? 0 : src.start == null ? randomTime(src.el, n / FPS) : Math.max(0, Math.min(src.start, dur - n / FPS));
+        const start = !src.isVideo ? 0 : src.start == null ? await randomStart(src.el, n / FPS) : Math.max(0, Math.min(src.start, dur - n / FPS));
         for (let i = 0; i < n; i++) {
           const t = i / FPS;
           let lit = 1;
@@ -1616,8 +1655,14 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
       const direct = await openVideo(`${SERVERS[srv].base}Videos/${it.Id}/stream?${q}`, it.Name, 0);
       if (direct) {
         const d = Number.isFinite(direct.el.duration) ? direct.el.duration : dur;
+        let starts = Array.from({ length: n }, (_, i) => d * spread(n, i));
+        // With action preferred, try three spots for each moment (at most 12) and keep the busiest.
+        if (preferAction() && d > 0) {
+          const len = Math.max(secondsEach, 1.5), tries = Math.min(12, n * 3);
+          starts = await busiest(direct.el, Array.from({ length: tries }, (_, i) => Math.max(0, Math.min(d * spread(tries, i), d - len))), n, len);
+        }
         const out = [];
-        for (let i = 0; i < n; i++) out.push({ ...direct, start: d * spread(n, i) });
+        for (let i = 0; i < n; i++) out.push({ ...direct, start: starts[i] });
         await seekTo(direct.el, out[0].start);
         out.forEach((s, i) => { s.shared = i > 0; });
         return out;
@@ -1773,8 +1818,12 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
   }
 
   // The look and file settings a run uses, kept with it so it can carry on with the same ones after a reload.
-  const LOOK = ['font', 'size', 'position', 'dim', 'border', 'shadow', 'band', 'moment', 'fadeBetween', 'fadeEnd', 'fadeLen', 'format', 'outSize', 'fps', 'colours', 'quality', 'clips'];
+  const LOOK = ['font', 'size', 'position', 'dim', 'border', 'shadow', 'band', 'moment', 'action', 'fadeBetween', 'fadeEnd', 'fadeLen', 'format', 'outSize', 'fps', 'colours', 'quality', 'clips'];
   const lookNow = () => Object.fromEntries(LOOK.map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
+  // Covers keep the key from before posters had their own settings.
+  function lookStore(m) { return m === 'poster' ? 'libraryCoverMaker.look.poster' : 'libraryCoverMaker.look'; }
+  function keepLook() { if (!batch.running && !restoring) local.set(lookStore(mode), JSON.stringify(lookNow())); }
+  let restoring = false;
   function lookSet(look) {
     for (const id of LOOK) {
       if (!(id in look)) continue;
@@ -1892,11 +1941,16 @@ code { font-size: 12.5px; overflow-wrap: anywhere; }
     batchSetup(); updateRestoreButtons();
   });
 
-  // Remember the look and file settings for next time (in this browser only). A run of every film
-  // and series sets its own while it works, so those aren't kept.
-  const LOOK_STORE = 'libraryCoverMaker.look';
-  try { lookSet(JSON.parse(local.get(LOOK_STORE, '{}'))); } catch {}
-  const keepLook = () => { if (!batch.running) local.set(LOOK_STORE, JSON.stringify(lookNow())); };
+  // Remember the look and file settings for next time (in this browser only), for covers and posters
+  // separately. A run of every film and series sets its own while it works, so those aren't kept.
+  function loadLook(m) {
+    restoring = true;
+    try {
+      const saved = local.get(lookStore(m), '');
+      if (saved) lookSet(JSON.parse(saved));
+    } catch {} finally { restoring = false; }
+  }
+  loadLook(mode);
   LOOK.forEach(id => { $(id).addEventListener('change', keepLook); $(id).addEventListener('input', keepLook); });
 
   vaultInit().then(checkServers);
